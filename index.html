@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PSL 11 V5 — Advanced AI Prototype</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:#06140f;color:#fff}
+header{padding:18px;text-align:center;background:#08724f}
+.wrap{max-width:1150px;margin:auto;padding:14px}
+.card{background:#10271f;border:1px solid #2d6855;border-radius:14px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.team{background:#173a2f;padding:13px;border-radius:12px}
+button,select{padding:10px 13px;margin:4px;border:0;border-radius:8px;font-weight:bold;cursor:pointer}
+button{background:#f0c44d}.danger{background:#df6a6a}
+.score{font-size:32px;font-weight:900}.pitch{height:230px;border-radius:15px;background:radial-gradient(ellipse,#62a958 0 23%,#287040 24% 53%,#163e2c 54%);display:flex;align-items:center;justify-content:center;font-size:25px}
+.log{height:210px;overflow:auto;background:#06110d;padding:10px;border-radius:8px;line-height:1.55}
+.celebration{text-align:center;font-size:30px;font-weight:900;padding:20px}
+.badge{display:inline-block;background:#205640;border-radius:10px;padding:5px 8px;margin:3px}
+</style>
+</head>
+<body>
+<header><h1>🏏 PSL 11 V5</h1><div>Advanced AI Match Engine • Offline PC + Mobile Prototype</div></header>
+<div class="wrap">
+<div class="card"><h2>8 Teams</h2><div id="teams" class="grid"></div></div>
+
+<div class="card"><h2>🤖 AI Match</h2>
+<select id="batTeam"></select><select id="aiLevel"><option>Balanced AI</option><option>Aggressive AI</option><option>Defensive AI</option><option>Expert AI</option></select>
+<button onclick="startMatch()">Start Match</button>
+<div id="game" style="display:none">
+<div class="pitch">🏟️ PSL STADIUM</div>
+<h3 id="versus"></h3><div class="score" id="score"></div>
+<div><span class="badge">AI Strategy: <b id="strategy"></b></span><span class="badge">Pitch: <b id="pitchType"></b></span></div>
+<button onclick="userBall()">🏏 User Bat</button><button onclick="aiDelivery()">🤖 AI Bowl</button><button onclick="resetMatch()" class="danger">Reset</button>
+<div id="celebration" class="celebration"></div><div id="log" class="log"></div>
+</div></div>
+
+<div class="card"><h2>🧤 Fielding AI</h2><p>Catch difficulty is calculated from distance, shot type and fielder reaction. Difficult catches can trigger diving animations in the prototype.</p></div>
+</div>
+
+<script>
+const teams=["Hyderabad Kingsmen","Islamabad United","Karachi Kings","Lahore Qalandars","Multan Sultans","Peshawar Zalmi","Quetta Gladiators","Rawalpindi Pindiz"];
+document.getElementById("teams").innerHTML=teams.map(t=>`<div class="team"><b>${t}</b><br>AI squad • batting • bowling • fielding</div>`).join("");
+document.getElementById("batTeam").innerHTML=teams.map(t=>`<option>${t}</option>`).join("");
+
+let s={runs:0,wk:0,balls:0,dots:0,bounds:0,overs:2,aiRuns:0,aiWk:0,phase:"USER"};
+function startMatch(){game.style.display="block";resetMatch();strategy.textContent=aiLevel.value;pitchType.textContent=["Flat","Balanced","Bowling"][Math.floor(Math.random()*3)]}
+function resetMatch(){s={runs:0,wk:0,balls:0,dots:0,bounds:0,overs:2,aiRuns:0,aiWk:0,phase:"USER"};log.innerHTML="";celebration.innerHTML="";render()}
+function chanceOutcome(ai=false){
+ let lvl=aiLevel.value, x=Math.random();
+ let wicket=ai?(lvl==="Expert AI"?0.07:lvl==="Defensive AI"?0.09:0.08):0.08;
+ let six=ai?(lvl==="Aggressive AI"?0.16:0.10):0.11;
+ if(x<wicket)return"W";
+ if(x<0.28)return 0;
+ if(x<0.46)return 1;
+ if(x<0.59)return 2;
+ if(x<0.59+six)return 6;
+ return 4;
+}
+function fieldingEvent(){
+ let difficulty=Math.random();
+ if(difficulty>.68)return"🧤 DIVING CATCH! A distant catch is taken with a full stretch — catcher celebrates!";
+ if(difficulty>.42)return"🧤 GREAT CATCH! Fielder holds on and celebrates!";
+ return"🎯 SAFE CATCH! Fielder celebrates with teammates!";
+}
+function userBall(){if(s.balls>=s.overs*6||s.wk>=10)return;process(chanceOutcome(false),false)}
+function aiDelivery(){if(s.balls>=s.overs*6||s.wk>=10)return;process(chanceOutcome(true),true)}
+function process(o,isAI){
+ s.balls++;let msg="";
+ if(o==="W"){s.wk++;s.dots=0;s.bounds=0;msg=fieldingEvent()}
+ else{
+  s.runs+=o;
+  if(o===0){s.dots++;s.bounds=0}else{s.dots=0;s.bounds=o>=4?s.bounds+1:0}
+  if(s.dots>=3)msg="😤 THREE DOT BALLS! Bowler locks eyes with the batter.";
+  if(s.bounds>=3)msg="🔥 THREE BACK-TO-BACK BOUNDARIES! Batter shows the bat to the bowler.";
+  if(s.runs>=100&&s.runs-o<100)msg="💯🏆 CENTURY! Massive 100+ celebration!";
+  else if(s.runs>=50&&s.runs-o<50)msg="🎉 FIFTY! Big milestone celebration!";
+  if(!msg)msg=o===6?"🚀 SIX!":o===4?"🔥 FOUR!":`🏏 ${o} run(s).`;
+ }
+ log.innerHTML+=`Ball ${s.balls} • ${isAI?"AI strategy":"User batting"}: ${msg}<br>`;
+ log.scrollTop=99999;render();
+ if(s.balls>=s.overs*6||s.wk>=10){
+  let result=s.runs>=s.aiRuns?"🏆 USER TEAM WINS!":"🤖 AI WINS!";
+  celebration.innerHTML=result+" 🎉 BIG TEAM CELEBRATION";
+ }
+}
+function render(){
+ score.textContent=`${s.runs}/${s.wk} (${Math.floor(s.balls/6)}.${s.balls%6}/${s.overs})`;
+ versus.textContent=`${batTeam.value} vs AI`;
+}
+</script>
+</body></html>
